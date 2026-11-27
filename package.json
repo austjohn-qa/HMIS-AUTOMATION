@@ -1,0 +1,27 @@
+{
+  "name": "hmis-qa-auto",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Playwright UI automation for the Tiberbu HMIS (UAT), independent of the hmis-lite app repo",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:login": "playwright test tests/e2e/login.spec.ts",
+    "test:registration": "playwright test tests/e2e/emergency-registration.spec.ts",
+    "test:triage": "playwright test tests/e2e/triage.spec.ts",
+    "test:consultation": "playwright test tests/e2e/consultation.spec.ts",
+    "test:core": "playwright test tests/e2e/emergency-registration.spec.ts tests/e2e/triage.spec.ts tests/e2e/consultation.spec.ts",
+    "test:ui": "playwright test --ui",
+    "test:headed": "playwright test --headed",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.1",
+    "@types/node": "^20.19.0",
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
