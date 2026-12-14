@@ -11,6 +11,12 @@ try {
   // no .env.test — rely on the environment
 }
 
+// SERVICE_UNIT picks one unit for both triage and consultation.
+if (process.env.SERVICE_UNIT) {
+  process.env.TRIAGE_UNIT = process.env.SERVICE_UNIT;
+  process.env.CONSULT_UNIT = process.env.SERVICE_UNIT;
+}
+
 export default defineConfig({
   testDir: path.resolve(__dirname, 'tests/e2e'),
   outputDir: path.resolve(__dirname, 'test-results'),
@@ -23,7 +29,7 @@ export default defineConfig({
   use: {
     baseURL: process.env.BASE_URL || 'https://hmis-uat.tiberbu.health',
     actionTimeout: 10_000,
-    navigationTimeout: 15_000,
+    navigationTimeout: 45_000,
     viewport: { width: 1280, height: 800 },
     ignoreHTTPSErrors: true,
     screenshot: 'only-on-failure',

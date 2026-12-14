@@ -1,8 +1,6 @@
 import { test, expect } from '../support/fixtures';
 import { getOwnHwrId } from '../support/helpers/practitioner-helper';
 import { closeTestPatientVisits } from '../support/helpers/cleanup-helper';
-import { openRoute } from '../support/helpers/nav-helper';
-import type { Locator, Page } from '@playwright/test';
 import { patientNamePattern, type TestPatient } from '../support/helpers/patient-helper';
 import {
   checkIntoQueueColumn,
@@ -14,6 +12,13 @@ import {
   selectFirstEnabledOption,
   startPatientFromQueue
 } from '../support/helpers/queue-helper';
+import {
+  consultationReady,
+  openConsultationQueue,
+  orderSection,
+  pickSearchResult,
+  selectPreferredOption
+} from '../support/helpers/consultation-ui';
 import { registerAndRouteToConsultation, type ConsultationTarget } from '../support/helpers/journey-helper';
 
 const BASE_URL = process.env.BASE_URL || 'https://hmis-uat.tiberbu.health';
@@ -24,54 +29,6 @@ const DRUG = process.env.DRUG || 'paracetamol 500';
 const DIAGNOSIS = process.env.DIAGNOSIS || 'malaria';
 // The ICD-11 "Destination Entity" to pick from the results (not a "Word list" suggestion).
 const DIAGNOSIS_PICK = process.env.DIAGNOSIS_PICK || 'Malaria, unspecified';
-
-async function openConsultationQueue(page: Page, clinic: string): Promise<void> {
-  await openRoute(page, '/consultation');
-  const unitSelect = page.locator('select').filter({ has: page.locator('option', { hasText: 'Service Unit/Clinic' }) });
-  const option = unitSelect.locator('option').filter({ hasText: new RegExp(`^\\s*${clinic}\\b`) });
-  await expect(option, `no "${clinic}" in the consultation unit switcher`).toHaveCount(1, { timeout: 20_000 });
-  // Picking a unit re-asks the backend for the current room; wait so check-in state is real.
-  const loaded = currentRoomLoaded(page);
-  await unitSelect.selectOption((await option.getAttribute('value'))!);
-  await loaded;
-}
-
-// Order sections are collapsible cards; the innermost div holding both the heading and the search box.
-function orderSection(page: Page, heading: string, searchPlaceholder: string): Locator {
-  return page
-    .locator('div')
-    .filter({ has: page.getByRole('heading', { name: heading }) })
-    .filter({ has: page.getByPlaceholder(searchPlaceholder) })
-    .last();
-}
-
-// DoctypeSearch: type, then click the first result row matching the term. The dropdown is teleported
-// to <body> (so ancestors can't clip it), so rows are looked up page-wide; each row is a pointer-cursor div.
-async function pickSearchResult(scope: Locator, placeholder: string, term: string): Promise<string> {
-  await scope.getByPlaceholder(placeholder).fill(term);
-  const pattern = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-  const row = scope.page().locator('body > div div[style*="cursor: pointer"]').filter({ hasText: pattern }).first();
-  await expect(row, `no search results for "${term}"`).toBeVisible({ timeout: 15_000 });
-  // The mousedown handler that selects the option sits on the row's text element, not the row itself.
-  const option = row.getByText(pattern).first();
-  const label = (await option.textContent())?.trim() ?? term;
-  await option.click();
-  await expect(row).toBeHidden();
-  return label;
-}
-
-// Picks the first enabled option matching `preferred`, else the first enabled option.
-async function selectPreferredOption(select: Locator, preferred: RegExp): Promise<string> {
-  const match = select.locator('option:not([disabled])').filter({ hasText: preferred }).first();
-  if (await match.count()) {
-    const label = (await match.textContent())!.trim();
-    await select.selectOption({ label });
-    return label;
-  }
-  return selectFirstEnabledOption(select);
-}
-
-const consultationReady = (page: Page) => page.getByRole('button', { name: 'Sign Off' }).first();
 
 test.describe('4. CONSULTATION WORKFLOW — HAPPY PATH', () => {
   test.describe.configure({ mode: 'serial' });
