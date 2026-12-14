@@ -26,6 +26,28 @@ cp .env.test.example .env.test   # then fill in credentials and the current defa
 
 Add `-- -g "TC-TRG-006"` to run a single test, or `-- --headed` to watch the browser.
 
+## Choosing a journey
+
+```bash
+npm run journey                                        # POMSF, OPD (the defaults)
+npm run journey -- --payer SHIF --unit OPD
+npm run journey -- --payer PRIVATE --insurer "Jubilee Health Insurance" --headed
+npm run journey -- --help
+```
+
+| Option | Variable | Values | Default |
+|---|---|---|---|
+| `--payer` | `PAYER` | `CASH`, `POMSF`, `SHIF`, `UHC`, `SMART`, `PRIVATE`, `EMERGENCY` | `POMSF` |
+| `--unit` | `SERVICE_UNIT` | unit name exactly as the app shows it | `OPD` (or `TRIAGE_UNIT` if set) |
+| `--insurer` | `INSURER` | scheme under "Other Insurance", for `PRIVATE` | `Jubilee Health Insurance` |
+
+The journey registers a patient, triages them and completes a consultation. `EMERGENCY` creates a manual
+emergency registration (cash). The other payers take a never-used patient from `REGISTRY_XLSX`.
+
+- Your user needs a triage and consultation room in the chosen unit.
+- `UHC` is not accepted at Level 5 facilities, so it is expected to fail there.
+- `SMART` and `PRIVATE` pick the payment tile only; registry test patients may not hold that cover.
+
 ## How it works
 
 - **One login per run.** The first worker logs in (password + consent + OTP) and saves the session to

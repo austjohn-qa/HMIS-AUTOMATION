@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import type { Credentials } from '../credentials';
 import { rotateOtpPhone } from './otp-phone';
+import { currentOtp } from './otp-default';
 
 type LoginCredentials = Credentials;
 
@@ -51,7 +52,7 @@ export async function login(page: Page, credentials: LoginCredentials): Promise<
 
   // Fill OTP inputs
   const otpInputs = page.locator('input[maxlength="1"]');
-  const digits = credentials.otp.split('');
+  const digits = (await currentOtp(credentials)).split('');
   for (let i = 0; i < digits.length; i++) {
     await otpInputs.nth(i).fill(digits[i]);
   }

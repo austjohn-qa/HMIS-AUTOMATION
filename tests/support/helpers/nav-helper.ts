@@ -23,8 +23,8 @@ export async function openRoute(page: Page, route: string): Promise<void> {
   const hash = route.startsWith('/') ? `#${route}` : route;
   const target = new RegExp(hash.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   for (let attempt = 1; ; attempt++) {
-    await page.goto(`${BASE_URL}/#/home`);
-    await page.reload();
+    await page.goto(`${BASE_URL}/#/home`, { waitUntil: 'domcontentloaded' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('button', { name: 'Notifications' })).toBeVisible({ timeout: 20_000 });
     await waitForApiQuiet(page, 1_000, 10_000);
     await page.evaluate((h) => { window.location.hash = h; }, hash);

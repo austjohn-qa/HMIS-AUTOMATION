@@ -32,6 +32,10 @@ export async function triageToClinician(page: Page, patient: TestPatient): Promi
 
   await page.getByPlaceholder('Temperature (°C)').fill('37');
   await page.getByPlaceholder('Heart Rate (bpm)').fill('80');
+  // Weight is mandatory on the vitals form; height goes with it for BMI.
+  await page.getByPlaceholder('Weight (kg)').fill('66');
+  const height = page.getByPlaceholder('Height (cm)');
+  if (await height.isVisible()) await height.fill('168');
   await markMentalHealthNoneOfTheAbove(page);
   await page.getByRole('button', { name: 'Submit Vitals' }).click();
   await expect(page.locator('.el-notification').filter({ hasText: 'Save Vitals' })).toBeVisible({ timeout: 15_000 });
