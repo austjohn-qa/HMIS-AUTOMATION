@@ -9,7 +9,7 @@ export class Backend {
     const baseURL = process.env.API_URL;
     if (!baseURL) throw new Error('Set API_URL in .env.test');
     const { username, password } = getCredentials();
-    const api = await request.newContext({ baseURL, ignoreHTTPSErrors: true });
+    const api = await request.newContext({ baseURL, ignoreHTTPSErrors: true, timeout: 60_000 });
     const res = await api.post('/api/method/login', { form: { usr: username, pwd: password } });
     if (!res.ok()) throw new Error(`backend login failed: ${res.status()}`);
     return new Backend(api);

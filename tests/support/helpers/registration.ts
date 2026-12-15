@@ -98,6 +98,16 @@ export async function registerForJourney(page: Page, options: JourneyOptions): P
       continue;
     }
     await waitForApiQuiet(page);
+    // Seen on UAT: the profile says the gender is not set (blocking Send To Triage) although the record
+    // has one. A refresh is tried first; the occurrence is kept on the report either way.
+    const noGender = page.getByText('Patient gender is not set');
+    if (await noGender.isVisible()) {
+      test.info().annotations.push({ type: 'app bug', description: `${candidate.crId}: profile showed "gender is not set" after registration` });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForApiQuiet(page, 3_000, 30_000);
+      if (!page.url().includes(candidate.crId) || (await noGender.isVisible()) || !(await choosePayer(page, options))) continue;
+      await waitForApiQuiet(page);
+    }
     await sendToTriage(page, unit);
     const parts = candidate.name.split(' ');
     const lastName = parts.pop()!;

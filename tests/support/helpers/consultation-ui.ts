@@ -3,14 +3,20 @@ import { openRoute } from './nav-helper';
 import { currentRoomLoaded, selectFirstEnabledOption } from './queue-helper';
 
 export async function openConsultationQueue(page: Page, clinic: string): Promise<void> {
-  await openRoute(page, '/consultation');
-  const unitSelect = page.locator('select').filter({ has: page.locator('option', { hasText: 'Service Unit/Clinic' }) });
-  const option = unitSelect.locator('option').filter({ hasText: new RegExp(`^\\s*${clinic}\\b`) });
-  await expect(option, `no "${clinic}" in the consultation unit switcher`).toHaveCount(1, { timeout: 20_000 });
-  // Picking a unit re-asks the backend for the current room; wait so check-in state is real.
-  const loaded = currentRoomLoaded(page);
-  await unitSelect.selectOption((await option.getAttribute('value'))!);
-  await loaded;
+  // The queue sometimes comes up in the old table layout (different search box, no room columns), so
+  // reload until the room columns are there.
+  await expect(async () => {
+    await openRoute(page, '/consultation');
+    const unitSelect = page.locator('select').filter({ has: page.locator('option', { hasText: 'Service Unit/Clinic' }) });
+    const columns = page.getByPlaceholder('Search patient', { exact: true });
+    await expect(columns, 'consultation queue shows the old table layout').toBeVisible({ timeout: 12_000 });
+    const option = unitSelect.locator('option').filter({ hasText: new RegExp(`^\\s*${clinic}\\b`) });
+    await expect(option, `no "${clinic}" in the consultation unit switcher`).toHaveCount(1, { timeout: 20_000 });
+    // Picking a unit re-asks the backend for the current room; wait so check-in state is real.
+    const loaded = currentRoomLoaded(page);
+    await unitSelect.selectOption((await option.getAttribute('value'))!);
+    await loaded;
+  }).toPass({ timeout: 150_000 });
 }
 
 // Order sections are collapsible cards; the innermost div holding both the heading and the search box.

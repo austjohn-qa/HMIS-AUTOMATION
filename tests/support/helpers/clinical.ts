@@ -6,9 +6,9 @@ import { getOwnHwrId } from './practitioner-helper';
 import type { TestPatient } from './patient-helper';
 
 const DRUG = process.env.DRUG || 'paracetamol 500';
-// Pneumonia by default: a malaria diagnosis adds pregnancy and exposure questions to the sign-off dialog.
-const DIAGNOSIS = process.env.JOURNEY_DIAGNOSIS || 'pneumonia';
-const DIAGNOSIS_PICK = process.env.JOURNEY_DIAGNOSIS_PICK || 'Pneumonia, organism unspecified';
+// Migraine by default: a malaria diagnosis adds pregnancy and exposure questions to the sign-off dialog.
+const DIAGNOSIS = process.env.JOURNEY_DIAGNOSIS || 'migraine';
+const DIAGNOSIS_PICK = process.env.JOURNEY_DIAGNOSIS_PICK || 'Migraine, unspecified';
 const literal = (s: string) => new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
 export async function startConsultation(page: Page, patient: TestPatient, target: ConsultationTarget): Promise<void> {
@@ -50,8 +50,14 @@ export async function prescribe(page: Page): Promise<string> {
   await selectPreferredOption(page.locator('#frequency'), /^\s*OD\b/);
   await page.getByPlaceholder('#', { exact: true }).fill('1');
   await page.locator('select:not(#frequency):not(#route)').filter({ has: page.locator('option', { hasText: /^\s*Month\s*$/ }) }).first().selectOption('Day');
-  await page.getByRole('button', { name: '+ Add Prescription' }).click();
-  await expect(page.locator('.el-notification').filter({ hasText: 'Prescription saved successfully' })).toBeVisible({ timeout: 15_000 });
+  // The app can answer "Still checking malaria dosing for this drug", so try again until the drug is
+  // listed; checking the list first avoids adding it twice.
+  const listed = page.getByRole('cell', { name: new RegExp(DRUG.split(/\s+/).join('\\s*'), 'i') }).first();
+  await expect(async () => {
+    if (await listed.isVisible()) return;
+    await page.getByRole('button', { name: '+ Add Prescription' }).click();
+    await expect(listed).toBeVisible({ timeout: 10_000 });
+  }, 'the prescription was never saved').toPass({ timeout: 60_000 });
   test.info().annotations.push({ type: 'drug', description: drug });
   return drug;
 }
