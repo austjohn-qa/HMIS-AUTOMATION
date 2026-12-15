@@ -32,13 +32,13 @@ async function openFromQueue(page: Page, crId: string): Promise<void> {
 // Matches the doctor's order to stock, bills it and hands it out.
 export async function dispensePrescription(page: Page, crId: string): Promise<void> {
   await openFromQueue(page, crId);
-  const store = page.locator('select').filter({ has: page.locator('option', { hasText: 'Dispense from' }) }).first();
-  await expect(store.locator('option', { hasText: STORE })).toHaveCount(1, { timeout: 20_000 });
-  await store.selectOption({ label: STORE });
-  await waitForApiQuiet(page, 2_000, 20_000);
-
+  // Matching is only needed while the doctor's order is unmatched; a rerun may find it already staged.
   const match = page.getByRole('button', { name: 'Auto-match All' });
   if (await match.isVisible()) {
+    const store = page.locator('select').filter({ has: page.locator('option', { hasText: 'Dispense from' }) }).first();
+    await expect(store.locator('option', { hasText: STORE })).toHaveCount(1, { timeout: 20_000 });
+    await store.selectOption({ label: STORE });
+    await waitForApiQuiet(page, 2_000, 20_000);
     await match.click();
     await waitForApiQuiet(page, 3_000, 40_000);
   }
@@ -56,8 +56,8 @@ export async function dispensePrescription(page: Page, crId: string): Promise<vo
   await dispense.click();
   const done = page.waitForResponse((r) => r.request().method() === 'POST' && /dispens/i.test(r.url()) && !/fetch|check_/i.test(r.url()), { timeout: 90_000 });
   await page.getByRole('button', { name: 'Yes, Dispense' }).click();
-  // Dispensing asks for patient verification; UAT offers a bypass, so nothing is sent to the patient.
-  await page.getByRole('button', { name: /Skip Verification/i }).filter({ visible: true }).last().click({ timeout: 30_000 });
+  // Some dispensations ask for patient verification; UAT offers a bypass, so nothing is sent to the patient.
+  await page.getByRole('button', { name: /Skip Verification/i }).filter({ visible: true }).last().click({ timeout: 10_000 }).catch(() => {});
   const reply = await done;
   expect(reply.status(), `dispense failed: ${(await reply.text()).slice(0, 300)}`).toBe(200);
   await waitForApiQuiet(page, 3_000, 30_000);

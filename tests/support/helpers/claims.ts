@@ -11,23 +11,27 @@ export async function openClaim(page: Page, draft: string, crId: string): Promis
 
 // Uploads the claim form and attaches every system document (invoice, summaries) the claim asks for.
 export async function attachClaimDocuments(page: Page, crId: string): Promise<void> {
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByText('· Click to upload').first().click();
-  await (await chooser).setFiles(testPdf('Claim Form', crId));
-  await expect(page.getByText('Uploaded: Claim Form').first()).toBeVisible({ timeout: 40_000 });
+  // A resumed draft may already have its claim form, in which case there is no upload link.
+  const upload = page.getByText('· Click to upload').first();
+  if (await upload.isVisible()) {
+    const chooser = page.waitForEvent('filechooser');
+    await upload.click();
+    await (await chooser).setFiles(testPdf('Claim Form', crId));
+    await expect(page.getByText('Uploaded: Claim Form').first()).toBeVisible({ timeout: 40_000 });
+  }
 
   const submit = page.getByRole('button', { name: 'Submit Claim' }).first();
-  // Each available document has its own Attach button; click the ones named as required.
-  for (const label of ['Outpatient case summary', 'Discharge Summary', 'Final Invoice']) {
-    const row = page.locator('div')
-      .filter({ has: page.getByRole('button', { name: 'Attach', exact: true }) })
-      .filter({ hasText: new RegExp(`^\\s*${label}`) })
-      .last();
-    if (!(await row.count())) continue;
-    await row.getByRole('button', { name: 'Attach', exact: true }).click();
-    await expect(page.getByText(`Attached: ${label}`).first()).toBeVisible({ timeout: 40_000 });
-  }
-  await expect(submit, 'some required claim document is still missing').toBeEnabled({ timeout: 20_000 });
+  // A required document that isn't attached yet shows as "Available" on its pill, and the pill attaches it.
+  // Attaching syncs the file to S3, which can be slow or fail; a failed one is retried from its red pill.
+  await expect(page.getByRole('button', { name: 'Attach', exact: true }).or(page.getByText('· Available')).first())
+    .toBeVisible({ timeout: 30_000 }).catch(() => {});
+  await expect(async () => {
+    const failed = page.getByText('S3 sync failed — retry').first();
+    if (await failed.isVisible()) await failed.click();
+    const unattached = page.getByText('· Available').first();
+    if (await unattached.isVisible()) await unattached.click();
+    await expect(submit).toBeEnabled({ timeout: 15_000 });
+  }, 'a required claim document is missing or never synced to S3').toPass({ timeout: 150_000 });
 }
 
 // Submit → preview every attachment → confirm → skip the UAT-only verification steps.

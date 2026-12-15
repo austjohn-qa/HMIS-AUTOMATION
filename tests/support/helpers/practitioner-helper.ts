@@ -9,7 +9,7 @@ export async function getOwnHwrId(): Promise<string> {
   if (!apiUrl) throw new Error('Set API_URL (or HWR_ID) in .env.test');
 
   const { username, password } = getCredentials();
-  const api = await request.newContext({ baseURL: apiUrl, ignoreHTTPSErrors: true });
+  const api = await request.newContext({ baseURL: apiUrl, ignoreHTTPSErrors: true, timeout: 60_000 });
   try {
     await api.post('/api/method/login', { form: { usr: username, pwd: password } });
     const res = await api.get('/api/resource/Healthcare Practitioner', {

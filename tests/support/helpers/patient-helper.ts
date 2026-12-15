@@ -54,8 +54,22 @@ export async function sendToTriage(page: Page, unit = TRIAGE_UNIT): Promise<void
 }
 
 export async function searchTriageQueue(page: Page, patient: TestPatient): Promise<void> {
+  // App quirk: the queue layout depends on a facility setting that loads separately. Until it arrives the
+  // old table (with a different search box) is shown, sometimes for good, so reopen until the columns appear.
+  const search = page.getByPlaceholder('Search patient', { exact: true });
   await openRoute(page, '/triage');
-  await page.getByPlaceholder('Search patient', { exact: true }).fill(patient.firstName);
+  await expect(async () => {
+    if (await search.isVisible()) return;
+    // A refresh usually brings the columns. It can also land on "Unauthorized" (roles not loaded yet),
+    // in which case go back in through Home.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const shown = await search.waitFor({ timeout: 12_000 }).then(() => true, () => false);
+    if (!shown) {
+      if (!/#\/triage/.test(page.url())) await openRoute(page, '/triage');
+      await expect(search).toBeVisible({ timeout: 8_000 });
+    }
+  }, 'triage queue kept showing the old table layout').toPass({ timeout: 120_000 });
+  await search.fill(patient.firstName);
   // Search is debounced by 1s and the queue polls, so allow time for the card to appear.
   await expect(page.getByText(patientNamePattern(patient)).first()).toBeVisible({ timeout: 30_000 });
 }
